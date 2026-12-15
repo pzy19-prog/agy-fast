@@ -668,7 +668,7 @@ const FILE_TYPE_GLOBS: Record<string, string[]> = {
 };
 
 function resolveFileTypeGlobs(fileType?: string): string[] | null {
-  if (fileType === undefined) return null;
+  if (fileType == null) return null;
   if (typeof fileType !== "string") throw new Error("fileType must be a string");
   const key = fileType.trim().toLowerCase().replace(/^\./, "");
   if (!key) return null;
@@ -3264,7 +3264,7 @@ async function executeSingleQuery(
         ),
       );
     }
-    if (query.multiline !== undefined && typeof query.multiline !== "boolean") {
+    if (query.multiline != null && typeof query.multiline !== "boolean") {
       throw new Error(
         withValidationExample(
           "multiline must be a boolean",
@@ -3272,7 +3272,7 @@ async function executeSingleQuery(
         ),
       );
     }
-    if (query.enclosing !== undefined && typeof query.enclosing !== "boolean") {
+    if (query.enclosing != null && typeof query.enclosing !== "boolean") {
       throw new Error(
         withValidationExample(
           "enclosing must be a boolean",
@@ -3280,7 +3280,7 @@ async function executeSingleQuery(
         ),
       );
     }
-    if (query.outputMode !== undefined && !["content", "files_with_matches", "count"].includes(query.outputMode)) {
+    if (query.outputMode != null && !["content", "files_with_matches", "count"].includes(query.outputMode)) {
       throw new Error(
         withValidationExample(
           "Invalid outputMode",
@@ -3288,7 +3288,7 @@ async function executeSingleQuery(
         ),
       );
     }
-    if (query.sortBy !== undefined && !["path", "mtime"].includes(query.sortBy)) {
+    if (query.sortBy != null && !["path", "mtime"].includes(query.sortBy)) {
       throw new Error(
         withValidationExample(
           "Invalid sortBy",

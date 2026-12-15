@@ -1584,10 +1584,13 @@ function normalizeEditHunk(
   if (errors.length > 0) {
     return { ok: false, errors };
   }
+  const hunk = rawHunk as unknown as EditHunk;
   return {
     ok: true,
     hunk: {
-      ...(rawHunk as unknown as EditHunk),
+      ...hunk,
+      startLine: hunk.startLine ?? undefined,
+      endLine: hunk.endLine ?? undefined,
       target: (targetRes as { ok: true; value: unknown }).value as string,
       replacement: (replacementRes as { ok: true; value: unknown }).value as string,
     },
@@ -2290,7 +2293,13 @@ export async function runApplyEdits(
     }
     let normalizedHunks: EditHunk[] | undefined;
     const hunkAliasErrors: Array<{ hunkIndex: number; message: string }> = [];
-    if (rawEntry.hunks !== undefined) {
+    // Strict hosts may pad hunks with null on creates. For an overwrite,
+    // require explicit consent and non-empty content before ignoring lost hunks.
+    const unusedHunks =
+      rawEntry.hunks === null && typeof rawEntry.create === "string" &&
+      (rawEntry.overwrite == null || rawEntry.overwrite === false ||
+        (rawEntry.overwrite === true && rawEntry.create !== ""));
+    if (rawEntry.hunks !== undefined && !unusedHunks) {
       const parsedHunks = parseMaybeJsonArray(rawEntry.hunks);
       if (!parsedHunks.ok) {
         corruptedItems.push({
@@ -2339,7 +2348,7 @@ export async function runApplyEdits(
 
   // Validate optional verify spec up front before touching any files on disk
   let validatedVerify: VerifySpec | null = null;
-  if (input.verify !== undefined) {
+  if (input.verify != null) {
     if (typeof input.verify === "string") {
       if (input.verify.trim()) {
         validatedVerify = { command: input.verify };
@@ -2355,7 +2364,7 @@ export async function runApplyEdits(
           isError: true,
         };
       }
-      if (input.verify.cwd !== undefined && typeof input.verify.cwd !== "string") {
+      if (input.verify.cwd != null && typeof input.verify.cwd !== "string") {
         return {
           text: withValidationExample(
             "Validation failed (0 files modified):\n- 'verify.cwd' must be a string.",
@@ -2389,7 +2398,7 @@ export async function runApplyEdits(
     }
   }
 
-  if (input.diff !== undefined && typeof input.diff !== "boolean") {
+  if (input.diff != null && typeof input.diff !== "boolean") {
     return {
       text: withValidationExample(
         "Validation failed (0 files modified):\n- 'diff' must be a boolean.",
@@ -2482,8 +2491,10 @@ export async function runApplyEdits(
       errors.push(`${relPath}: refusing to modify Git internal metadata path (.git)`);
       continue;
     }
-    const hasCreate = typeof entry.create === "string";
     const hasHunks = Array.isArray(entry.hunks) && entry.hunks.length > 0;
+    const emptyPlaceholder =
+      hasHunks && entry.create === "" && (entry.overwrite == null || entry.overwrite === false);
+    const hasCreate = typeof entry.create === "string" && !emptyPlaceholder;
 
     if (!hasCreate && !hasHunks) {
       errors.push(`${relPath}: must specify either non-empty 'hunks' or 'create'`);

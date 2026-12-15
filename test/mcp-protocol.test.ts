@@ -130,6 +130,9 @@ describe("MCP Stdio Server end-to-end", () => {
       ["apply_edits", {
         edits: [{ ...edit, overwrite: true, hunks: null }], dryRun: true,
       }, /serialization corruption/, true],
+      ["apply_edits", {
+        edits: [{ ...edit, create: "text", overwrite: "false", hunks: null }], dryRun: true,
+      }, /serialization corruption/, true],
       ["apply_edits", { edits: [{ ...edit, create: "text" }] }, /cannot specify both/, true],
       ["apply_edits", { edits: [{ path: "demo.ts", hunks: null }] }, /serialization corruption/, true],
       ["read_slices", { slices: null, outlines: [] }, /serialization corruption/, true],
