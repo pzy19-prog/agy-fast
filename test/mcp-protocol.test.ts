@@ -103,6 +103,60 @@ describe("MCP Stdio Server end-to-end", () => {
     await fs.rm(tmpDir, { recursive: true, force: true });
   });
 
+  it("accepts strict-host placeholders without masking conflicting edits or corrupt arrays", async () => {
+    const hunks = [{ target: "greet", replacement: "welcome", startLine: null, endLine: null }];
+    const edit = { path: "demo.ts", hunks, create: "", overwrite: false };
+    const cases: [string, Record<string, unknown>, RegExp, boolean?][] = [
+      ["apply_edits", { edits: [edit], verify: null, diff: null, dryRun: true }, /Dry run validated 1/],
+      ["apply_edits", {
+        edits: [{ path: "demo.ts", hunks, create: null }], dryRun: true,
+        verify: { command: "node --version", cwd: null, timeoutSec: null },
+      }, /Dry run validated 1/],
+      ["apply_edits", { edits: [{ path: "blank.ts", create: "", hunks: null }] }, /Applied edits/],
+      ["batch_search", { queries: [{
+        type: "text", pattern: "greet", fileType: null, multiline: null, enclosing: null,
+        outputMode: null, sortBy: null, glob: null, path: null,
+      }] }, /demo\.ts/],
+      ["read_slices", {
+        lineRanges: ["demo.ts:1-2"], outlines: null, slices: null, symbols: null,
+      }, /greet/],
+      ["quick_outline", { paths: ["demo.ts"], mode: null }, /\[function\] greet/],
+      ["quick_outline", { paths: ["demo.ts"], mode: "" }, /\[function\] greet/],
+      ["run_checks", {
+        commands: [{ command: `${JSON.stringify(process.execPath)} --version`, cwd: null }],
+        failFast: null, timeoutSec: null, concurrency: null, outputMode: null, maxChars: null,
+      }, /Checks: 1\/1 passed/],
+      ["apply_edits", { edits: [{ ...edit, overwrite: true }] }, /cannot specify both/, true],
+      ["apply_edits", {
+        edits: [{ ...edit, overwrite: true, hunks: null }], dryRun: true,
+      }, /serialization corruption/, true],
+      ["apply_edits", { edits: [{ ...edit, create: "text" }] }, /cannot specify both/, true],
+      ["apply_edits", { edits: [{ path: "demo.ts", hunks: null }] }, /serialization corruption/, true],
+      ["read_slices", { slices: null, outlines: [] }, /serialization corruption/, true],
+      ["read_slices", { slices: [null], outlines: ["demo.ts"] }, /serialization corruption/, true],
+    ];
+    const original = await fs.readFile(path.join(tmpDir, "demo.ts"), "utf8");
+    const res = await sendMessagesToServer(cases.map(([name, args], id) =>
+      JSON.stringify({
+        jsonrpc: "2.0", id, method: "tools/call",
+        params: { name, arguments: { cwd: tmpDir, ...args } },
+      }) + "\n",
+    ));
+    assert.equal(res.code, 0, res.stderr);
+    const replies = new Map(res.stdout.trim().split("\n").map((line) => {
+      const { id, result } = JSON.parse(line);
+      return [id, result] as const;
+    }));
+    cases.forEach(([name, , pattern, error = false], id) => {
+      const result = replies.get(id);
+      const text = result?.content[0]?.text ?? "";
+      assert.equal(result?.isError, error, `${name} case ${id}: ${text}`);
+      assert.match(text, pattern);
+    });
+    assert.equal(await fs.readFile(path.join(tmpDir, "blank.ts"), "utf8"), "");
+    assert.equal(await fs.readFile(path.join(tmpDir, "demo.ts"), "utf8"), original);
+  });
+
   it("handles initialize, notifications, ping, tools/list, and all 5 tools over stdio", async () => {
     const msgs = [
       {
