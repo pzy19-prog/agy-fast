@@ -367,7 +367,7 @@ export async function runChecks(
     return { text: `Error: cwd does not exist: ${baseCwd}`, isError: true };
   }
 
-  if (input.failFast !== undefined && typeof input.failFast !== "boolean") {
+  if (input.failFast != null && typeof input.failFast !== "boolean") {
     return {
       text: "Error: 'failFast' must be a boolean.",
       isError: true,

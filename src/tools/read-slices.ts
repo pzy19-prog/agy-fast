@@ -335,12 +335,11 @@ export async function runReadSlices(
   const corruptedItems: CorruptedItem[] = [];
   let outlines: string[] = [];
   let sliceFormatError: string | null = null;
-  if (input?.outlines !== undefined) {
+  if (input?.outlines != null) {
     const parsedOutlines = parseMaybeStringOrJsonArray(input.outlines);
     if (!parsedOutlines.ok) {
       if (
         parsedOutlines.kind === "corrupted_literal" ||
-        input.outlines === null ||
         typeof input.outlines === "boolean"
       ) {
         corruptedItems.push({
@@ -412,12 +411,11 @@ export async function runReadSlices(
     return { path: filePath, ranges };
   };
 
-  if (input?.slices !== undefined) {
+  if (input?.slices != null) {
     const parsedSlices = parseMaybeJsonArray(input.slices);
     if (!parsedSlices.ok) {
       if (
         parsedSlices.kind === "corrupted_literal" ||
-        input.slices === null ||
         typeof input.slices === "boolean"
       ) {
         corruptedItems.push({
@@ -490,12 +488,11 @@ export async function runReadSlices(
     }
   }
 
-  if (input?.lineRanges !== undefined) {
+  if (input?.lineRanges != null) {
     const parsedSpecs = parseMaybeStringOrJsonArray(input.lineRanges);
     if (!parsedSpecs.ok) {
       if (
         parsedSpecs.kind === "corrupted_literal" ||
-        input.lineRanges === null ||
         typeof input.lineRanges === "boolean"
       ) {
         corruptedItems.push({
@@ -569,12 +566,11 @@ export async function runReadSlices(
     return { path: filePath, names };
   };
 
-  if (input?.symbols !== undefined) {
+  if (input?.symbols != null) {
     const parsedSymbols = parseMaybeStringOrJsonArray(input.symbols);
     if (!parsedSymbols.ok) {
       if (
         parsedSymbols.kind === "corrupted_literal" ||
-        input.symbols === null ||
         typeof input.symbols === "boolean"
       ) {
         corruptedItems.push({
@@ -702,6 +698,13 @@ export async function runReadSlices(
     }
   }
 
+  // A null sibling is padding only if at least one selector parsed successfully.
+  const hasRequests = outlines.length > 0 || slices.length > 0 || symbolRequests.length > 0;
+  if (!hasRequests) {
+    for (const label of ["outlines", "slices", "lineRanges", "symbols"] as const) {
+      if (input?.[label] === null) corruptedItems.push({ label, value: null });
+    }
+  }
   if (corruptedItems.length > 0) {
     return {
       text: formatCorruptedArrayError({
@@ -718,7 +721,7 @@ export async function runReadSlices(
     return { text: sliceFormatError, isError: true };
   }
 
-  if (outlines.length === 0 && slices.length === 0 && symbolRequests.length === 0) {
+  if (!hasRequests) {
     return {
       text: withValidationExample(
         "Error: provide at least one entry in 'outlines', 'slices', 'lineRanges', or 'symbols'.",
@@ -1338,7 +1341,7 @@ export async function runQuickOutline(
 
   const rawMode = rawInput?.mode;
   let mode: "outline" | "skeleton" = "outline";
-  if (rawMode !== undefined) {
+  if (rawMode != null && rawMode !== "") {
     if (rawMode !== "outline" && rawMode !== "skeleton") {
       return {
         text: withValidationExample(

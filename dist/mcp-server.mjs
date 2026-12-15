@@ -8284,10 +8284,13 @@ function normalizeEditHunk(rawHunk) {
   if (errors.length > 0) {
     return { ok: false, errors };
   }
+  const hunk = rawHunk;
   return {
     ok: true,
     hunk: {
-      ...rawHunk,
+      ...hunk,
+      startLine: hunk.startLine ?? void 0,
+      endLine: hunk.endLine ?? void 0,
       target: targetRes.value,
       replacement: replacementRes.value
     }
@@ -8833,7 +8836,8 @@ async function runApplyEdits(input) {
     }
     let normalizedHunks;
     const hunkAliasErrors = [];
-    if (rawEntry.hunks !== void 0) {
+    const unusedHunks = rawEntry.hunks === null && typeof rawEntry.create === "string" && (rawEntry.overwrite == null || rawEntry.overwrite === false || rawEntry.overwrite === true && rawEntry.create !== "");
+    if (rawEntry.hunks !== void 0 && !unusedHunks) {
       const parsedHunks = parseMaybeJsonArray(rawEntry.hunks);
       if (!parsedHunks.ok) {
         corruptedItems.push({
@@ -8880,7 +8884,7 @@ async function runApplyEdits(input) {
     return corruptedEditsError(corruptedItems);
   }
   let validatedVerify = null;
-  if (input.verify !== void 0) {
+  if (input.verify != null) {
     if (typeof input.verify === "string") {
       if (input.verify.trim()) {
         validatedVerify = { command: input.verify };
@@ -8896,7 +8900,7 @@ async function runApplyEdits(input) {
           isError: true
         };
       }
-      if (input.verify.cwd !== void 0 && typeof input.verify.cwd !== "string") {
+      if (input.verify.cwd != null && typeof input.verify.cwd !== "string") {
         return {
           text: withValidationExample(
             "Validation failed (0 files modified):\n- 'verify.cwd' must be a string.",
@@ -8922,7 +8926,7 @@ async function runApplyEdits(input) {
       };
     }
   }
-  if (input.diff !== void 0 && typeof input.diff !== "boolean") {
+  if (input.diff != null && typeof input.diff !== "boolean") {
     return {
       text: withValidationExample(
         "Validation failed (0 files modified):\n- 'diff' must be a boolean.",
@@ -8994,8 +8998,9 @@ async function runApplyEdits(input) {
       errors.push(`${relPath}: refusing to modify Git internal metadata path (.git)`);
       continue;
     }
-    const hasCreate = typeof entry.create === "string";
     const hasHunks = Array.isArray(entry.hunks) && entry.hunks.length > 0;
+    const emptyPlaceholder = hasHunks && entry.create === "" && (entry.overwrite == null || entry.overwrite === false);
+    const hasCreate = typeof entry.create === "string" && !emptyPlaceholder;
     if (!hasCreate && !hasHunks) {
       errors.push(`${relPath}: must specify either non-empty 'hunks' or 'create'`);
       continue;
@@ -17702,7 +17707,7 @@ var FILE_TYPE_GLOBS = {
   shell: ["*.sh", "*.bash", "*.zsh"]
 };
 function resolveFileTypeGlobs(fileType) {
-  if (fileType === void 0) return null;
+  if (fileType == null) return null;
   if (typeof fileType !== "string") throw new Error("fileType must be a string");
   const key = fileType.trim().toLowerCase().replace(/^\./, "");
   if (!key) return null;
@@ -19704,7 +19709,7 @@ async function executeSingleQuery(query, index, baseCwd, useRg, budget) {
         )
       );
     }
-    if (query.multiline !== void 0 && typeof query.multiline !== "boolean") {
+    if (query.multiline != null && typeof query.multiline !== "boolean") {
       throw new Error(
         withValidationExample(
           "multiline must be a boolean",
@@ -19712,7 +19717,7 @@ async function executeSingleQuery(query, index, baseCwd, useRg, budget) {
         )
       );
     }
-    if (query.enclosing !== void 0 && typeof query.enclosing !== "boolean") {
+    if (query.enclosing != null && typeof query.enclosing !== "boolean") {
       throw new Error(
         withValidationExample(
           "enclosing must be a boolean",
@@ -19720,7 +19725,7 @@ async function executeSingleQuery(query, index, baseCwd, useRg, budget) {
         )
       );
     }
-    if (query.outputMode !== void 0 && !["content", "files_with_matches", "count"].includes(query.outputMode)) {
+    if (query.outputMode != null && !["content", "files_with_matches", "count"].includes(query.outputMode)) {
       throw new Error(
         withValidationExample(
           "Invalid outputMode",
@@ -19728,7 +19733,7 @@ async function executeSingleQuery(query, index, baseCwd, useRg, budget) {
         )
       );
     }
-    if (query.sortBy !== void 0 && !["path", "mtime"].includes(query.sortBy)) {
+    if (query.sortBy != null && !["path", "mtime"].includes(query.sortBy)) {
       throw new Error(
         withValidationExample(
           "Invalid sortBy",
@@ -20426,10 +20431,10 @@ async function runReadSlices(input, outlineMode = "outline") {
   const corruptedItems = [];
   let outlines = [];
   let sliceFormatError = null;
-  if (input?.outlines !== void 0) {
+  if (input?.outlines != null) {
     const parsedOutlines = parseMaybeStringOrJsonArray(input.outlines);
     if (!parsedOutlines.ok) {
-      if (parsedOutlines.kind === "corrupted_literal" || input.outlines === null || typeof input.outlines === "boolean") {
+      if (parsedOutlines.kind === "corrupted_literal" || typeof input.outlines === "boolean") {
         corruptedItems.push({
           label: "outlines",
           value: parsedOutlines.kind === "corrupted_literal" ? parsedOutlines.value : input.outlines,
@@ -20489,10 +20494,10 @@ async function runReadSlices(input, outlineMode = "outline") {
     });
     return { path: filePath, ranges };
   };
-  if (input?.slices !== void 0) {
+  if (input?.slices != null) {
     const parsedSlices = parseMaybeJsonArray(input.slices);
     if (!parsedSlices.ok) {
-      if (parsedSlices.kind === "corrupted_literal" || input.slices === null || typeof input.slices === "boolean") {
+      if (parsedSlices.kind === "corrupted_literal" || typeof input.slices === "boolean") {
         corruptedItems.push({
           label: "slices",
           value: parsedSlices.kind === "corrupted_literal" ? parsedSlices.value : input.slices,
@@ -20562,10 +20567,10 @@ async function runReadSlices(input, outlineMode = "outline") {
       }
     }
   }
-  if (input?.lineRanges !== void 0) {
+  if (input?.lineRanges != null) {
     const parsedSpecs = parseMaybeStringOrJsonArray(input.lineRanges);
     if (!parsedSpecs.ok) {
-      if (parsedSpecs.kind === "corrupted_literal" || input.lineRanges === null || typeof input.lineRanges === "boolean") {
+      if (parsedSpecs.kind === "corrupted_literal" || typeof input.lineRanges === "boolean") {
         corruptedItems.push({
           label: "lineRanges",
           value: parsedSpecs.kind === "corrupted_literal" ? parsedSpecs.value : input.lineRanges,
@@ -20629,10 +20634,10 @@ async function runReadSlices(input, outlineMode = "outline") {
     }
     return { path: filePath, names };
   };
-  if (input?.symbols !== void 0) {
+  if (input?.symbols != null) {
     const parsedSymbols = parseMaybeStringOrJsonArray(input.symbols);
     if (!parsedSymbols.ok) {
-      if (parsedSymbols.kind === "corrupted_literal" || input.symbols === null || typeof input.symbols === "boolean") {
+      if (parsedSymbols.kind === "corrupted_literal" || typeof input.symbols === "boolean") {
         corruptedItems.push({
           label: "symbols",
           value: parsedSymbols.kind === "corrupted_literal" ? parsedSymbols.value : input.symbols,
@@ -20753,6 +20758,12 @@ async function runReadSlices(input, outlineMode = "outline") {
       }
     }
   }
+  const hasRequests = outlines.length > 0 || slices.length > 0 || symbolRequests.length > 0;
+  if (!hasRequests) {
+    for (const label of ["outlines", "slices", "lineRanges", "symbols"]) {
+      if (input?.[label] === null) corruptedItems.push({ label, value: null });
+    }
+  }
   if (corruptedItems.length > 0) {
     return {
       text: formatCorruptedArrayError({
@@ -20767,7 +20778,7 @@ async function runReadSlices(input, outlineMode = "outline") {
   if (sliceFormatError !== null) {
     return { text: sliceFormatError, isError: true };
   }
-  if (outlines.length === 0 && slices.length === 0 && symbolRequests.length === 0) {
+  if (!hasRequests) {
     return {
       text: withValidationExample(
         "Error: provide at least one entry in 'outlines', 'slices', 'lineRanges', or 'symbols'.",
@@ -21253,7 +21264,7 @@ async function runQuickOutline(input) {
   }
   const rawMode = rawInput?.mode;
   let mode = "outline";
-  if (rawMode !== void 0) {
+  if (rawMode != null && rawMode !== "") {
     if (rawMode !== "outline" && rawMode !== "skeleton") {
       return {
         text: withValidationExample(
@@ -21494,7 +21505,7 @@ async function runChecks(input, budgetMs = MCP_CALL_BUDGET_SEC * 1e3) {
   } catch {
     return { text: `Error: cwd does not exist: ${baseCwd}`, isError: true };
   }
-  if (input.failFast !== void 0 && typeof input.failFast !== "boolean") {
+  if (input.failFast != null && typeof input.failFast !== "boolean") {
     return {
       text: "Error: 'failFast' must be a boolean.",
       isError: true
